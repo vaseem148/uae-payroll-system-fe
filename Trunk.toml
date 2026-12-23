@@ -5,7 +5,7 @@ target = "index.html"
 dist = "dist"
 # Stable file names: the post-build hook moves Trunk's inline loader into boot.js, so the CSP needs no inline script.
 filehash = false
-# Never download tools: wasm-bindgen comes from the PATH (dev-tools on this machine, the build script on Vercel/CI).
+# Never download tools: wasm-bindgen comes from the PATH (the README and the build script on Vercel and in CI install it).
 offline = true
 
 [watch]

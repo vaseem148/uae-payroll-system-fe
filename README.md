@@ -160,15 +160,16 @@ npm run screenshots                                                     # the pi
   the sample CSV files having the columns the API reads, the masking of bank accounts, which pages each role may open, where
   a sign-in may lead (never to another site), which answers end a session, late answers, plurals, amounts as people type them.
 - **The browser** ([`drive.mjs`](scripts/drive.mjs)): headless Chrome against the built app and the real API, as all four roles.
-  `/` opens in English for an Arabic browser with an Arabic cookie; HR adds a bonus, imports hours, decides leave, calculates
-  and explains the month; finance approves, makes the WPS file, imports the bank's answer, pays and locks; the employee asks
+  `/` opens in English for an Arabic browser with an Arabic cookie; HR adds a bonus, removes a wrong entry, takes back a last
+  day, changes a bank account, enters leave for somebody else, imports hours, decides leave, calculates and explains the month;
+  finance approves, makes the WPS file, imports the bank's answer, pays a refused salary again and locks; the employee asks
   for leave and withdraws it, makes a salary certificate and opens a payslip on a phone; the auditor sees no button that
   changes the month; Arabic pages are right to left with no "AED"; no sideways scrolling on a phone; axe (WCAG 2.1 A and AA)
   on the sign-in, a payslip with its explanation, the dashboard in light, dark and Arabic, and the portal; no console errors
   and no server errors on the way.
 - **The browser, with trouble on purpose** ([`drive-trouble.mjs`](scripts/drive-trouble.mjs)): a wrong password, no network,
-  answers that are slow or lost, a server that is down, two tabs, two people one after the other, double clicks, a page left
-  while it saves, the back button, and a reload on every page in both languages.
+  answers that are slow or lost, a server that is down, two tabs, two people one after the other, double clicks, a
+  removal the server refuses, HR on their own record, a page left while it saves, the back button, and a reload on every page in both languages.
 
 `drive` needs the demo month open (draft or calculated): it takes the month all the way to locked. `drive:trouble` leaves the
 month as it is; run it first. The API writes the demo
@@ -194,7 +195,7 @@ client matches `openapi.json`, and the release build.
 - Tested in Chrome only (headless, at 390 and 1440 px). Safari and Firefox have not seen it.
 - The bank is simulated: the WPS file and the bank's answer follow the format the API implements, but no real bank, exchange
   or MOHRE system has read them.
-- The first visit loads 2.0 MB of WebAssembly (0.71 MB gzipped), which takes a while on a slow phone; the page shows the mark
+- The first visit loads 2.2 MB of WebAssembly (0.76 MB gzipped), which takes a while on a slow phone; the page shows the mark
   until then. [`.cargo/config.toml`](.cargo/config.toml) has the setting that took a quarter off; `wasm-opt` was tried and saves
   less than 1% of the download, so it is not part of the build.
 - The Arabic was written by the developer and checked for layout, not by a professional translator.

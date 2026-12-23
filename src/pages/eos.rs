@@ -52,7 +52,7 @@ pub fn EosPage() -> impl IntoView {
                 </button>
             </div>
         </form>
-        <Estimate asked=asked picked=picked/>
+        <Estimate asked=asked picked=picked last_day=last_day/>
     }
     .into_any()
 }
@@ -167,6 +167,7 @@ pub fn Estimate(
     /// The picker to fill with the name when the page was opened for an employee given in the address.
     #[prop(optional)]
     picked: Option<RwSignal<Option<(String, String)>>>,
+    #[prop(optional)] last_day: Option<RwSignal<String>>,
 ) -> impl IntoView {
     let result = Loaded::new(move || {
         let w = asked.get();
@@ -197,12 +198,64 @@ pub fn Estimate(
                         body=t!("Nothing is saved: this only shows what the final settlement would be.", "لا يُحفظ شيء: يعرض هذا فقط ما ستكون عليه التسوية النهائية.")
                         icon="hourglass"
                     />
+                    {picked.map(|picked| view! { <Leaving asked=asked picked=picked last_day=last_day/> })}
                 </div>
             }.into_any(),
             Some(Err(e)) => view! { <ErrorPanel error=e retry=Callback::new(move |_| result.refetch())/> }.into_any(),
             Some(Ok(Some(r))) => view! { <EosResult r=r explain=explain/> }.into_any(),
         }}
         <ExplainDrawer root=explain/>
+    }
+}
+
+/// The people who leave this month: the settlements that somebody has to work out now.
+#[component]
+fn Leaving(
+    asked: RwSignal<Option<api::WhatIf>>,
+    picked: RwSignal<Option<(String, String)>>,
+    last_day: Option<RwSignal<String>>,
+) -> impl IntoView {
+    let data: Loaded<api::Dashboard> = Loaded::new(api::get_dashboard);
+    move || {
+        let people = data.get().and_then(Result::ok).map(|d| d.leavers).unwrap_or_default();
+        (!people.is_empty()).then(|| {
+            view! {
+                <section class="mt-6" data-testid="eos-leaving">
+                    <h2>{t!("Leaving this month", "يغادرون هذا الشهر")}</h2>
+                    <ul class="rows mt-2">
+                        {people
+                            .into_iter()
+                            .map(|p| {
+                                let name = i18n::text(&p.name);
+                                let ask = {
+                                    let (id, name, date) = (p.id.clone(), name.clone(), p.date.clone());
+                                    move |_| {
+                                        picked.set(Some((id.clone(), name.clone())));
+                                        if let Some(last_day) = last_day {
+                                            last_day.set(date.clone());
+                                        }
+                                        asked.set(Some(api::WhatIf {
+                                            employee_id: Some(id.clone()),
+                                            last_day: date.clone(),
+                                        }));
+                                    }
+                                };
+                                view! {
+                                    <li class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                        <Face name=p.name.en.clone()/>
+                                        <span class="min-w-0 flex-1">
+                                            <b class="block font-semibold">{name}</b>
+                                            <span class="small muted">{format!("{} · {} {}", i18n::text(&p.job_title), t!("last day", "آخر يوم"), day(&p.date))}</span>
+                                        </span>
+                                        <button type="button" class="btn btn-ghost" data-testid="eos-leaver" on:click=ask>{t!("Work it out", "احسب")}</button>
+                                    </li>
+                                }
+                            })
+                            .collect_view()}
+                    </ul>
+                </section>
+            }
+        })
     }
 }
 

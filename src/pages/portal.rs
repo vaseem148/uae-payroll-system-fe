@@ -94,7 +94,7 @@ pub fn Portal() -> impl IntoView {
                 <p class="mt-0.5">{subtitle}</p>
             </header>
             {move || (page.get() == "home").then(|| view! { <LastPayslip slips=slips/> })}
-            <div class="portal-tabs on-lining"><Tabs tabs=tabs.clone() current=current base="/me"/></div>
+            <div class="portal-tabs on-lining"><Tabs tabs=tabs.clone() current=page.into() base="/me"/></div>
             <div class="portal-page">
                 {move || match page.get().as_str() {
                     "payslips" => view! { <MyPayslips slips=slips/> }.into_any(),
@@ -173,7 +173,7 @@ fn Home(e: api::MeEmployee, slips: Loaded<Vec<api::MyPayslip>>) -> impl IntoView
                 <a class="sheet box block" href=i18n::href("/me?tab=leave") data-testid="portal-balance">
                     <h2>{t!("Annual leave left", "الإجازة السنوية المتبقية")}</h2>
                     <DaysLeft raw=b.annual_balance.clone()/>
-                    <p class="small muted">{format!("{} {} · {} {}", fmt::number(&b.annual_taken), t!("taken", "مأخوذة"), fmt::number(&b.annual_pending), t!("waiting", "قيد الانتظار"))}</p>
+                    <p class="small muted">{format!("{} {} · {} {}", fmt::number(&b.annual_taken), t!("taken since you joined", "مأخوذة منذ التحاقك"), fmt::number(&b.annual_pending), t!("waiting", "قيد الانتظار"))}</p>
                 </a>
             }.into_any(),
         }}

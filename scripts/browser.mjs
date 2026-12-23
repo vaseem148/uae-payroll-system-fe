@@ -75,8 +75,16 @@ export function watch(page, problems) {
   })
 }
 
+/** What was closed a moment ago takes its entry out of the history; nobody is quick enough to get in between, a script is. */
+export async function closed(page) {
+  await page
+    .waitForFunction(() => !String(history.state).startsWith('over:') || document.querySelector('[aria-modal=true]'), { timeout: 2_000 })
+    .catch(() => {})
+}
+
 /** Goes to an address inside the app and waits until nothing is loading. */
 export async function go(page, path) {
+  await closed(page)
   await page.goto(SITE + path, { waitUntil: 'networkidle2' })
   await page.waitForSelector('main#main, [data-testid=login]', { timeout: 30_000 })
   await settle(page)

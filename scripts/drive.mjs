@@ -10,7 +10,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ARABIC, SITE, choose, click, count, fill, go, iban, launch, settle, text, visit, wait, worked } from './browser.mjs'
+import { ARABIC, SITE, choose, click, closed, count, fill, go, iban, launch, settle, text, visit, wait, worked } from './browser.mjs'
 
 const problems = []
 const results = []
@@ -176,6 +176,7 @@ try {
     await page.waitForSelector('[data-testid=ask-about]')
     await click(page, 'ask-yes')
     await page.waitForFunction((s) => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes(s)), {}, said)
+    await closed(page)
   }
   await step('HR: a wrong item, wrong hours and a wrong advance are removed again', async () => {
     const rows = await count(hr, 'input-row')

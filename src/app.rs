@@ -270,6 +270,15 @@ fn Splash() -> impl IntoView {
                     <p class="text-on-lining-2">{t!("Opening Ratib…", "جارٍ فتح راتب…")}</p>
                 </div>
             </header>
+            // Only when it takes a while: a page that opens at once does not flicker.
+            <main class="desk late" aria-hidden="true">
+                <div class="sheet pad">
+                    <div class="skeleton h-5 w-40"></div>
+                    <div class="skeleton mt-4 h-12 w-72 max-w-full"></div>
+                    <div class="skeleton mt-6 h-5"></div>
+                    <div class="skeleton mt-3 h-5 w-2/3"></div>
+                </div>
+            </main>
         </div>
     }
 }
@@ -328,7 +337,10 @@ fn PortalLink(tab: &'static str, label: &'static str, class: &'static str) -> im
     let current = move || {
         let here = i18n::unlocalize(&location.pathname.get());
         let on = match tab {
-            "home" => here == "/me" && matches!(asked.get().as_str(), "" | "home"),
+            // An address with a tab that is not there shows the first page.
+            "home" => {
+                here == "/me" && !pages::portal::sections(true).iter().any(|(t, _)| *t != tab && *t == asked.get())
+            }
             "payslips" => here.starts_with("/payslips/") || (here == "/me" && asked.get() == tab),
             _ => here == "/me" && asked.get() == tab,
         };

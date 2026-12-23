@@ -95,6 +95,11 @@ pub fn RunPage() -> impl IntoView {
     .into_any()
 }
 
+/// What nobody explained yet about one person.
+fn still_open(issues: &[api::RunIssue], employee: &str) -> usize {
+    issues.iter().filter(|i| i.employee_id.as_deref() == Some(employee) && i.acknowledged.is_none()).count()
+}
+
 /// How far the month is: the WPS step counts as done once every salary file is confirmed by the bank.
 fn steps_done(d: &api::RunDetail) -> usize {
     let base = progress(d.run.status);
@@ -475,6 +480,8 @@ fn NextStep(d: api::RunDetail) -> impl IntoView {
         api::Status::Approved if !finance && d.files.is_empty() && !can.wps => {
             Some(t!("Finance sends the salary files.", "يرسل القسم المالي ملفات الرواتب."))
         }
+        // The text of the step says already what HR and finance do about a refused salary.
+        api::Status::Paid if unpaid > 0 => None,
         api::Status::Paid if !finance => Some(t!("Finance locks the month.", "يقفل القسم المالي الشهر.")),
         _ => None,
     };
@@ -1263,6 +1270,7 @@ fn Payslips() -> impl IntoView {
                         rows.sort_by(|a, b| a.employee_no.cmp(&b.employee_no));
                     }
                     let count = rows.len();
+                    let issues = ctx.detail.get().and_then(Result::ok).map(|d| d.issues).unwrap_or_default();
                     // The biggest changes are what a reviewer reads; the rest is one click away. A search shows all it finds.
                     let short = !all.get() && q.is_empty() && count > FIRST_ROWS + 5;
                     if short {
@@ -1299,7 +1307,14 @@ fn Payslips() -> impl IntoView {
                                                         <a class="reach block font-semibold hover:text-brand hover:underline" href=href>{name}</a>
                                                         <small class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                                             <span><span class="code">{r.employee_no.clone()}</span><span class="only-wide">{format!(" · {}", i18n::text(&r.department))}</span></span>
-                                                            {(r.issues > 0).then(|| view! { <span class="chip chip-warn">{format!("{} {}", r.issues, t!("to look at", "للمراجعة"))}</span> })}
+                                                            {(r.issues > 0).then(|| {
+                                                                let open = still_open(&issues, &r.employee_id);
+                                                                if open > 0 {
+                                                                    view! { <span class="chip chip-warn">{format!("{open} {}", t!("to look at", "للمراجعة"))}</span> }
+                                                                } else {
+                                                                    view! { <span class="chip">{t!("Explained", "مشروح").to_owned()}</span> }
+                                                                }
+                                                            })}
                                                         </small>
                                                     </span>
                                                 </span>

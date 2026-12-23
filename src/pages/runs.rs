@@ -314,7 +314,7 @@ fn RunRow(r: api::RunSummary, top: f64) -> impl IntoView {
                     })}
                     <span class="only-phone mt-1"><StatusChip status=r.status/></span>
                 </span>
-                <span class="no-phone flex w-44 flex-wrap justify-end gap-1.5">
+                <span class="no-phone flex flex-col items-end gap-1.5 min-[1100px]:w-44 min-[1100px]:flex-row min-[1100px]:flex-wrap min-[1100px]:justify-end">
                     {(open_issues > 0).then(|| view! { <span class={if r.errors > 0 { "chip chip-danger" } else { "chip chip-warn" }}>{format!("{} · {}", counted_i(r.errors, Counted::Error), counted_i(r.unacknowledged, Counted::Warning))}</span> })}
                     {r.stale.then(|| view! { <span class="chip chip-warn">{t!("Stale", "قديم")}</span> })}
                     <StatusChip status=r.status/>

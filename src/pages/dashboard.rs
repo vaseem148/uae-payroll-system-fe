@@ -621,15 +621,24 @@ fn MonthDays(d: api::Dashboard) -> impl IntoView {
             });
         }
     }
-    if let Some(at) = d.current.as_ref().and_then(|r| place(&r.wps_due)) {
-        flags.push(Flag {
-            at,
+    // Once the salaries are paid, the day they were paid stands here, not the day they were due.
+    let salaries = d.current.as_ref().and_then(|r| match r.paid_on.as_deref() {
+        Some(paid) => Some(Flag {
+            at: place(paid)?,
+            title: t!("Salaries paid", "دُفعت الرواتب").to_owned(),
+            what: format!("{} {}", t!("due by", "الاستحقاق حتى"), day(&r.wps_due)),
+            colour: "var(--ok)",
+            level: 0,
+        }),
+        None => Some(Flag {
+            at: place(&r.wps_due)?,
             title: t!("Salaries due", "استحقاق الرواتب").to_owned(),
             what: t!("last day under the WPS rules", "آخر يوم وفق نظام حماية الأجور").to_owned(),
             colour: "var(--accent)",
             level: 0,
-        });
-    }
+        }),
+    });
+    flags.extend(salaries);
     let today = place(&d.today);
     if let Some(at) = today {
         let what = if d.on_leave_today == 0 {

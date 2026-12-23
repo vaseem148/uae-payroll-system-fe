@@ -257,7 +257,7 @@ fn Timeline(month: String, rows: Vec<api::LeaveRow>, holidays: Vec<api::HolidayV
                     view! {
                         <div class="cal-name" style=head_style role="rowheader">
                             {if link {
-                                view! { <a class="block break-words font-semibold hover:text-brand hover:underline" href=href>{name.clone()}</a> }.into_any()
+                                view! { <a class="reach block break-words font-semibold hover:text-brand hover:underline" href=href>{name.clone()}</a> }.into_any()
                             } else {
                                 view! { <span class="block break-words font-semibold">{name.clone()}</span> }.into_any()
                             }}

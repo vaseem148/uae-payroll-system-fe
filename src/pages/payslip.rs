@@ -56,12 +56,13 @@ fn PayslipBody(p: api::PayslipView, explain: RwSignal<Option<api::Explain>>, bes
     } else {
         i18n::text(&e.job_title)
     };
-    let back = if staff { i18n::href(&format!("/runs/{}", p.run_id)) } else { i18n::href("/me?tab=payslips") };
     let downloading = RwSignal::new(false);
     let payslip_id = p.id.clone();
     let employee_id = e.id.clone();
     // The API makes a payslip's PDF for its owner and for HR, and for nobody else.
     let own = session.employee_id().as_deref() == Some(e.id.as_str());
+    // One's own payslip leads back to the portal, also for the people who run the payroll.
+    let back = if own { i18n::href("/me?tab=payslips") } else { i18n::href(&format!("/runs/{}", p.run_id)) };
     let makes_pdf = own || session.is(api::Role::Hr);
     let download = move |_| {
         if downloading.get_untracked() {
@@ -125,7 +126,7 @@ fn PayslipBody(p: api::PayslipView, explain: RwSignal<Option<api::Explain>>, bes
                     {(staff || !paid).then(|| view! { <StatusChip status=p.status/> })}
                     <a class="btn btn-ghost btn-sm" href=back data-testid="payslip-back">
                         <Icon name="back" class="flip h-4 w-4"/>
-                        {if staff { t!("Back to the run", "العودة إلى المسير") } else { t!("My payslips", "قسائمي") }}
+                        {if own { t!("My payslips", "قسائمي") } else { t!("Back to the run", "العودة إلى المسير") }}
                     </a>
                     {makes_pdf.then(|| view! {
                         <button class="btn btn-primary btn-sm" data-testid="payslip-pdf" disabled=move || downloading.get() on:click=download>
