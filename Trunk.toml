@@ -1,0 +1,31 @@
+# Trunk builds the WebAssembly app into dist/. `trunk serve` runs it on port 3016 and passes /api to the API on 4016,
+# so the refresh cookie stays first-party (the same origin as the page), as on Vercel with its /api rewrite.
+[build]
+target = "index.html"
+dist = "dist"
+# Stable file names: the post-build hook moves Trunk's inline loader into boot.js, so the CSP needs no inline script.
+filehash = false
+# Never download tools: wasm-bindgen comes from the PATH (dev-tools on this machine, the build script on Vercel/CI).
+offline = true
+
+[watch]
+ignore = ["gen", "dist", "docs", "scripts", "node_modules", "openapi.json", "README.md"]
+
+[serve]
+addresses = ["127.0.0.1"]
+port = 3016
+open = false
+
+[[proxy]]
+backend = "http://127.0.0.1:4016/api"
+
+# Tailwind CSS 4 scans src/ for class names and writes gen/app.css, which index.html links.
+[[hooks]]
+stage = "pre_build"
+command = "node"
+command_arguments = ["node_modules/@tailwindcss/cli/dist/index.mjs", "-i", "styles/app.css", "-o", "gen/app.css", "--minify"]
+
+[[hooks]]
+stage = "post_build"
+command = "node"
+command_arguments = ["scripts/post-build.mjs"]

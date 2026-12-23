@@ -1,0 +1,24 @@
+{
+  "name": "ratib-web",
+  "version": "1.0.0",
+  "description": "Tools around the Leptos app of Ratib: Tailwind CSS, the API client generator, the browser checks",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "css": "tailwindcss -i styles/app.css -o gen/app.css --minify",
+    "gen-api": "node scripts/gen-api.mjs",
+    "drive": "node scripts/drive.mjs",
+    "drive:trouble": "node scripts/drive-trouble.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.18",
+    "axe-core": "^4.14.1",
+    "puppeteer-core": "^26.3.0",
+    "tailwindcss": "^4.1.18"
+  }
+}

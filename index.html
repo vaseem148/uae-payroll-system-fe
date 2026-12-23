@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ratib · UAE payroll</title>
+    <meta name="description" content="Ratib runs UAE payroll in clear steps, from draft to approved to paid, and explains every number on a payslip." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#45156b" />
+    <link data-trunk rel="icon" href="assets/favicon.svg" />
+    <link data-trunk rel="css" href="gen/app.css" />
+    <link data-trunk rel="copy-dir" href="assets/fonts" />
+    <link data-trunk rel="copy-file" href="assets/theme.js" />
+    <link data-trunk rel="rust" data-bin="ratib-web" data-wasm-opt="0" />
+    <link rel="preload" href="/fonts/fustat-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/kufam-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <!-- Ratib's mark while the app is on its way; the app takes it away when it starts, theme.js says it when it cannot. -->
+    <div id="boot" class="grid min-h-dvh place-items-center px-6 text-center text-ink-2">
+      <svg class="h-14 w-14 animate-pulse" viewBox="0 0 16 16" aria-hidden="true">
+        <path fill="#cbb1ec" d="M2 5h4v9H2z" />
+        <path fill="#f191b5" d="M6 1h4v13H6z" />
+        <path fill="#f4cd3a" d="M10 3h4v11h-4z" />
+        <path fill="var(--brand)" d="M0 7l8 4.5L16 7v9H0z" />
+      </svg>
+    </div>
+    <noscript>Ratib needs JavaScript and WebAssembly.</noscript>
+  </body>
+</html>

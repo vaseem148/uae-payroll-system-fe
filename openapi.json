@@ -1,0 +1,7263 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ratib API",
+    "description": "UAE payroll: exact salary maths with an explanation for every number, maker-checker runs that lock once paid, WPS salary files, payslip PDFs.\n\nMoney is a string with at most two decimals (AED), in requests and answers; days are \"YYYY-MM-DD\", months \"YYYY-MM\", and \"today\" is the day in the UAE. Errors are `application/problem+json` with a stable `code`; besides the statuses listed with an endpoint, any of them can answer 401 (no token, or an old one), 403 (not for this role), 408, 413, 422 (also for a parameter that does not exist) and 503 (the database does not answer). While the demo writes its story again, every endpoint except `/api/health` answers 503 with the code `demo_rebuilding` and a Retry-After header. Not legal advice: every statutory value is in a versioned rule set with its source, see `/api/rules`.",
+    "license": {
+      "name": "MIT"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "The audit log, newest first. HR, finance and auditors. Rows that hold amounts are salaries too: showing them is\nlogged.",
+        "operationId": "audit_log",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Rows before this sequence number, for the next page.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/audit/verify": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Walks the whole chain and recomputes every hash.",
+        "operationId": "verify",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Verified"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/auth/demo": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "One click, one role: HR, finance approver, employee or auditor. Only on a demo server.",
+        "operationId": "demo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Demo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Signs in. The refresh token arrives as an httpOnly cookie.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Ends this sign-in. Other devices stay signed in.",
+        "operationId": "logout",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "A new access token for the refresh cookie. The cookie is exchanged too.",
+        "operationId": "refresh",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/corrections": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Corrections of locked months that no run has paid yet. `payable` is false when the employee left: HR closes those.",
+        "operationId": "corrections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Correction"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/corrections/{id}/close": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "HR closes a correction that no run will pay, with a note (10 to 300 characters).",
+        "operationId": "close_correction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "This month's run, cost, headcount and what needs attention. Totals only.",
+        "operationId": "dashboard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/documents": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Starts making a PDF: payslip, salary certificate or salary transfer letter. Poll the job for the document.",
+        "operationId": "request_document",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/documents/{id}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "A PDF. The owner, or HR, finance and auditors (logged). The owner does not get a payslip that HR printed before its\nrun was approved; finance and auditors do not get a salary transfer letter, which holds the whole account number.",
+        "operationId": "download_document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "People, with this month's contract gross. Seeing the list is logged as a salary read.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Name, number or job title.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "active (default), leaving, left or all.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "A new employee with a first contract and a bank account. Identifiers are checked: IBAN check digits, the\nEmirates ID check digit, the 14-digit person id of MOHRE, the 9-digit routing code of the bank.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEmployee"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "One person: details, contract versions, bank, payslips, recent inputs. Logged when it is not the caller.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/advances": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "A salary advance, recovered in monthly instalments within the limits on deductions.",
+        "operationId": "add_advance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAdvance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/advances/{advance}": {
+      "delete": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Removes an advance of which nothing was recovered yet.",
+        "operationId": "remove_advance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "advance",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/bank": {
+      "put": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Changes the bank account. Salary files made from now on use it, also the repayment file of a salary that the bank\nrejected.",
+        "operationId": "change_bank",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBank"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/contracts": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "A new version of the contract from a day on. A day in a locked month becomes a correction in the next run.",
+        "operationId": "add_contract",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewContract"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/exit": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "The last day of employment. The run of that month pays the final settlement.",
+        "operationId": "exit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "people"
+        ],
+        "summary": "The employee stays after all. A settlement that a locked month paid is taken back by the next run.",
+        "operationId": "cancel_exit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/items": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "A one-off or recurring earning or deduction.",
+        "operationId": "add_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/items/{item}": {
+      "delete": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Removes an item that no approved month has paid. A recurring item that was paid already ends with the last month\nthat paid it; a one-off item that was paid stays.",
+        "operationId": "remove_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/leave": {
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "HR enters leave for somebody else: most site staff have no account. It waits for a decision like any other request.",
+        "operationId": "enter_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/leave/balance": {
+      "get": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "An employee's leave balance.",
+        "operationId": "balance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balance"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/time": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Overtime, rest-day or holiday work, or a day of unpaid absence.",
+        "operationId": "add_time",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTime"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/employees/{id}/time/{entry}": {
+      "delete": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Removes a time entry. In a locked month the difference becomes a correction.",
+        "operationId": "remove_time",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/eos/estimate": {
+      "post": {
+        "tags": [
+          "end of service"
+        ],
+        "summary": "\"What if I leave on this day\": gratuity, unused leave, the last salary and what is still owed.",
+        "operationId": "what_if",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatIf"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndOfService"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Answers when the database answers.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/holidays": {
+      "get": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Public holidays of a year. Hijri dates are marked: they may move when the moon is sighted.",
+        "operationId": "holidays",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "HR adds a holiday, or confirms or moves one.",
+        "operationId": "set_holiday",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetHoliday"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/holidays/{day}": {
+      "delete": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "HR removes a holiday.",
+        "operationId": "remove_holiday",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/imports": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "The last 50 imports.",
+        "operationId": "list_imports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Queues a CSV import. Poll the job, then read the import for its problems.",
+        "operationId": "queue_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/jobs/{id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "A job: queued, running, done or failed, with its result.",
+        "operationId": "job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "description": "Wait up to this many seconds (0 to 10) for the job to finish.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "maximum": 10,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/leave": {
+      "get": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "Leave requests between two days: the caller's own, their team's, or (HR, finance, auditor) everybody's.",
+        "operationId": "leave_list",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "pending, approved, rejected or cancelled.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "employee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/leave/{id}/decision": {
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "The manager (or HR) approves or rejects a request.",
+        "operationId": "decide_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/leave/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "leave"
+        ],
+        "summary": "HR withdraws an approved leave that did not happen. Payroll follows (stale run, or a correction of a locked month).",
+        "operationId": "withdraw_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "The caller, with roles and their own employee record.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/documents": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "The caller's own documents, the newest 50. A payslip that HR printed before its run was approved is not among them.",
+        "operationId": "my_documents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/leave": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "The caller asks for leave.",
+        "operationId": "request_leave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/leave/balance": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "The caller's leave balance and entitlements.",
+        "operationId": "my_balance",
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balance"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/leave/{id}/cancel": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "The caller withdraws a pending request.",
+        "operationId": "cancel_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/me/payslips": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "The caller's own payslips, once approved.",
+        "operationId": "my_payslips",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyPayslip"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/organisation": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Branches, departments and managers, for forms and filters.",
+        "operationId": "organisation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organisation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/payslips/{id}": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "One payslip with its explanations. The owner sees their own; HR, finance and auditors any, and that is logged.",
+        "operationId": "payslip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/reports/cost": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Payroll cost per month and department or branch: gross pay and the company's contributions. Logged as a salary read\nwhen a row stands for one person.",
+        "operationId": "cost",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "department (default) or branch.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CostRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/reports/journal": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "The journal of an approved run: debits and credits by account and cost centre. As CSV for the ledger. Logged as a\nsalary read when a department has one person.",
+        "operationId": "journal",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "YYYY-MM",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "json (default) or csv.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journal"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/reports/provisions": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Gratuity and leave owed at the end of a month, and the movement since the month before. Logged.",
+        "operationId": "provisions",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "YYYY-MM",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "json (default) or csv.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provisions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/reports/register": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "The payroll register of a month: one row per payslip, with totals. Logged as a salary read.",
+        "operationId": "register",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "YYYY-MM",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "json (default) or csv.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Register"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/reports/wps-compliance": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Whether salaries reached people on time, month by month, under the WPS rule in force for each month.",
+        "operationId": "compliance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthCompliance"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/rules": {
+      "get": {
+        "tags": [
+          "rules"
+        ],
+        "summary": "Every rule set: each statutory value with its label, its source and how well the source is verified.",
+        "operationId": "rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleSetView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Every run, newest first. Totals only: no single salary is shown.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Opens the run of the month after the last paid one.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "One run with its steps, its issues and its salary files. Logged as a salary read when an issue names somebody's pay.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Several warnings with one reason. All or nothing: an error among them refuses the lot.",
+        "operationId": "acknowledge_many",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Acknowledge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/approve": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "The finance approver approves; never the person who prepared the run.",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/calculate": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Calculates every payslip. Safe to repeat: unchanged inputs change nothing.",
+        "operationId": "calculate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outcome"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/issues/{issue}/acknowledge": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "A warning is checked and explained.",
+        "operationId": "acknowledge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "issue",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/lock": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Locks the run. Nothing of it changes afterwards; corrections go into a later run. The body is optional (`{}`).",
+        "operationId": "lock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Optional: no body, `{}`, or `{\"unpaid_note\": ...}` when salaries are unpaid.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LockBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/paid": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Marks the run paid, once the bank confirmed every file.",
+        "operationId": "mark_paid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paid"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/payslips": {
+      "get": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "The payslips of a run with last month's net pay next to each. Showing them is logged.",
+        "operationId": "payslips",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PayslipRow"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/reopen": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "Finance takes an approved run back to HR, before the bank confirmed any of its files. The files are withdrawn.",
+        "operationId": "reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/return": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "The approver sends the run back to HR.",
+        "operationId": "send_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/submit": {
+      "post": {
+        "tags": [
+          "payroll"
+        ],
+        "summary": "HR sends the run to the finance approver.",
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/wps": {
+      "post": {
+        "tags": [
+          "wps"
+        ],
+        "summary": "Builds the WPS salary files of an approved run, one per establishment, and checks every field.",
+        "operationId": "make_wps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WpsFile"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{id}/wps/repay": {
+      "post": {
+        "tags": [
+          "wps"
+        ],
+        "summary": "Salary files again, for the salaries of a paid run that the bank rejected. Confirm them like the first files.",
+        "operationId": "repay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WpsFile"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/wps/{id}/confirmation": {
+      "post": {
+        "tags": [
+          "wps"
+        ],
+        "summary": "Imports the bank's confirmation of a salary file.",
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmed"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/wps/{id}/download": {
+      "get": {
+        "tags": [
+          "wps"
+        ],
+        "summary": "The salary file as the bank wants it. Only a file without problems can be downloaded.",
+        "operationId": "download_wps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/wps/{id}/simulate": {
+      "post": {
+        "tags": [
+          "wps"
+        ],
+        "summary": "Demo only: what the bank would send back for a file.",
+        "operationId": "simulate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Simulate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Abilities": {
+        "type": "object",
+        "required": [
+          "calculate",
+          "acknowledge",
+          "submit",
+          "approve",
+          "send_back",
+          "reopen",
+          "wps",
+          "confirm",
+          "pay",
+          "repay",
+          "lock"
+        ],
+        "properties": {
+          "acknowledge": {
+            "type": "boolean"
+          },
+          "approve": {
+            "type": "boolean"
+          },
+          "calculate": {
+            "type": "boolean"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "lock": {
+            "type": "boolean"
+          },
+          "pay": {
+            "type": "boolean"
+          },
+          "reopen": {
+            "type": "boolean",
+            "description": "Finance takes an approved run back to HR, before the bank confirmed any file."
+          },
+          "repay": {
+            "type": "boolean",
+            "description": "Finance makes files again for salaries that the bank rejected."
+          },
+          "send_back": {
+            "type": "boolean"
+          },
+          "submit": {
+            "type": "boolean"
+          },
+          "wps": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Acknowledge": {
+        "type": "object",
+        "required": [
+          "issues",
+          "reason"
+        ],
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 2000,
+            "minItems": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3
+          }
+        }
+      },
+      "Acknowledged": {
+        "type": "object",
+        "required": [
+          "acknowledged"
+        ],
+        "properties": {
+          "acknowledged": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Acknowledgement": {
+        "type": "object",
+        "required": [
+          "by",
+          "at",
+          "reason"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "required": [
+          "severity",
+          "text",
+          "link"
+        ],
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "Where to go in the app: \"/runs/…\", \"/leave\"."
+          },
+          "severity": {
+            "type": "string",
+            "description": "error, warning or info."
+          },
+          "text": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "AuditRow": {
+        "type": "object",
+        "required": [
+          "seq",
+          "at",
+          "actor",
+          "role",
+          "action",
+          "entity",
+          "entity_id",
+          "details",
+          "hash"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Text",
+            "description": "Who did it, in both languages: the English name is the one kept in the row (and in its hash), the Arabic one\ncomes from the account. Ratib itself for what the system did (\"Ratib\", \"راتب\")."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "details": {},
+          "entity": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string",
+            "description": "The first 16 hex digits of the row's hash, chained to the row before."
+          },
+          "role": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "required": [
+          "as_of",
+          "annual_accrued",
+          "annual_taken",
+          "annual_pending",
+          "annual_balance",
+          "annual_explain",
+          "sick_used",
+          "sick_full_pay_left",
+          "sick_half_pay_left",
+          "sick_unpaid_left",
+          "entitlements"
+        ],
+        "properties": {
+          "annual_accrued": {
+            "type": "string",
+            "description": "Annual leave days earned up to `as_of`."
+          },
+          "annual_balance": {
+            "type": "string",
+            "description": "Accrued minus taken. Pending requests are not subtracted: a new request may use at most\n`annual_balance - annual_pending`."
+          },
+          "annual_explain": {
+            "$ref": "#/components/schemas/Explain"
+          },
+          "annual_pending": {
+            "type": "string",
+            "description": "Annual leave days in requests that wait for a decision."
+          },
+          "annual_taken": {
+            "type": "string",
+            "description": "Approved annual leave days, taken or planned."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "entitlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entitlement"
+            }
+          },
+          "sick_full_pay_left": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sick_half_pay_left": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sick_unpaid_left": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sick_used": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sick days of the current year of service (it starts on the day of joining, and again a year later), and what is\nleft of that year at each rate of pay. During probation sick leave is not paid, so nothing is left at full or\nhalf pay, and its days are not counted here.",
+            "minimum": 0
+          }
+        }
+      },
+      "Bank": {
+        "type": "object",
+        "required": [
+          "bank_name",
+          "iban",
+          "routing_code"
+        ],
+        "properties": {
+          "bank_name": {
+            "type": "string"
+          },
+          "iban": {
+            "type": "string",
+            "description": "In full for HR and the owner, masked for everybody else."
+          },
+          "routing_code": {
+            "type": "string"
+          }
+        }
+      },
+      "BankAnswer": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "bonus",
+          "commission",
+          "allowance",
+          "reimbursement",
+          "other_earning",
+          "advance",
+          "loan",
+          "overpayment",
+          "fine",
+          "damage",
+          "court_debt",
+          "other_deduction"
+        ]
+      },
+      "Choice": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The bank's answer as text, at most 2,000,000 bytes.",
+            "maxLength": 2000000
+          }
+        }
+      },
+      "Confirmed": {
+        "type": "object",
+        "required": [
+          "paid",
+          "rejected",
+          "value_date"
+        ],
+        "properties": {
+          "paid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "value_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ContractView": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "effective_from",
+          "basic",
+          "housing",
+          "transport",
+          "other",
+          "gross",
+          "rest_days",
+          "air_ticket_annual",
+          "note"
+        ],
+        "properties": {
+          "air_ticket_annual": {
+            "type": "string"
+          },
+          "basic": {
+            "type": "string"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "effective_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "housing": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          },
+          "rest_days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "0 is Monday, 6 is Sunday."
+          },
+          "transport": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Correction": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "employee_no",
+          "name",
+          "period",
+          "reason",
+          "created_at",
+          "payable"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "payable": {
+            "type": "boolean",
+            "description": "False when no run will settle it: the employee left before the next open month and the change does not pay them\nanything. HR closes it with a note. A change that still pays somebody who left is paid by the next run."
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period",
+            "description": "The locked month that the change reaches back to."
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CostRow": {
+        "type": "object",
+        "required": [
+          "period",
+          "key",
+          "name",
+          "cost_centre",
+          "headcount",
+          "gross",
+          "employer",
+          "total"
+        ],
+        "properties": {
+          "cost_centre": {
+            "type": "string"
+          },
+          "employer": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "headcount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "total": {
+            "type": "string",
+            "description": "Gross plus the company's contributions."
+          }
+        }
+      },
+      "Count": {
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "Created": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "company",
+          "today",
+          "headcount",
+          "nationals",
+          "nationalities",
+          "by_branch",
+          "by_department",
+          "joiners",
+          "leavers",
+          "trend",
+          "alerts",
+          "pending_leave",
+          "on_leave_today",
+          "next_holidays"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            }
+          },
+          "by_branch": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            }
+          },
+          "by_department": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            }
+          },
+          "company": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headcount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joiners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "leavers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "nationalities": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nationals": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "next_holidays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HolidayView"
+            }
+          },
+          "on_leave_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending_leave": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trend"
+            }
+          }
+        }
+      },
+      "Days": {
+        "type": "object",
+        "required": [
+          "period",
+          "employed",
+          "unpaid",
+          "half_pay",
+          "basis"
+        ],
+        "properties": {
+          "basis": {
+            "type": "string",
+            "description": "The days a month counts on the day basis of the rule set."
+          },
+          "employed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Calendar days employed in the month.",
+            "minimum": 0
+          },
+          "half_pay": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "period": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unpaid": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "Demo": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "DocumentRequest": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "employee_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Leave out for the caller's own."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
+          },
+          "payslip_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DocumentRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "lang",
+          "file_name",
+          "sha256",
+          "size",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EmployeeDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_no",
+          "name",
+          "email",
+          "phone",
+          "nationality",
+          "uae_national",
+          "gender",
+          "birth_date",
+          "job_title",
+          "department",
+          "department_id",
+          "branch",
+          "branch_id",
+          "person_id",
+          "labour_card_no",
+          "emirates_id",
+          "join_date",
+          "contracts",
+          "payslips",
+          "inputs"
+        ],
+        "properties": {
+          "bank": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Bank"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContractView"
+            }
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "department_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emirates_id": {
+            "type": "string"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "exit_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gender": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputRow"
+            }
+          },
+          "job_title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "join_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "labour_card_no": {
+            "type": "string"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "manager": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "payslips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayslipLink"
+            }
+          },
+          "pension_scheme": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "probation_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "uae_national": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmployeeRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_no",
+          "name",
+          "job_title",
+          "department",
+          "branch",
+          "nationality",
+          "uae_national",
+          "join_date",
+          "basic",
+          "housing",
+          "transport",
+          "other",
+          "monthly_gross"
+        ],
+        "properties": {
+          "basic": {
+            "type": "string",
+            "description": "The contract in force: `basic + housing + transport + other` is `monthly_gross`."
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "housing": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "join_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "monthly_gross": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "uae_national": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EndOfService": {
+        "type": "object",
+        "required": [
+          "employee_id",
+          "name",
+          "join_date",
+          "last_day",
+          "service",
+          "gratuity",
+          "leave_balance_days",
+          "settlement",
+          "lines",
+          "rule_set",
+          "pay_within_days"
+        ],
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gratuity": {
+            "$ref": "#/components/schemas/Gratuity"
+          },
+          "join_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "leave_balance_days": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "description": "The last month's payslip as it would be, line by line."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "pay_within_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Final dues are paid within this many days of the last day.",
+            "minimum": 0
+          },
+          "rule_set": {
+            "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "settlement": {
+            "$ref": "#/components/schemas/Settlement"
+          }
+        }
+      },
+      "Entitlement": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "days",
+          "per"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days a year, or per event.",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LeaveKind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "per": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RuleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Evp": {
+        "type": "object",
+        "description": "The variable part of the WPS record, by field.",
+        "required": [
+          "housing",
+          "conveyance",
+          "medical",
+          "passage",
+          "overtime",
+          "other",
+          "leave_encashment"
+        ],
+        "properties": {
+          "conveyance": {
+            "type": "string"
+          },
+          "housing": {
+            "type": "string"
+          },
+          "leave_encashment": {
+            "type": "string"
+          },
+          "medical": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string"
+          },
+          "overtime": {
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          }
+        }
+      },
+      "Explain": {
+        "type": "object",
+        "required": [
+          "label",
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "For `Unit::Date`: the day, as YYYY-MM-DD."
+          },
+          "formula": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text",
+                "description": "The calculation with the numbers filled in: \"10,000.00 × 17 ÷ 31\"."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Explain"
+            }
+          },
+          "label": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "note": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RuleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "value": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "FieldIssue": {
+        "type": "object",
+        "description": "One problem in one field of one line.",
+        "required": [
+          "line",
+          "record",
+          "field",
+          "value",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "description": "1-based line number, 0 for the file name.",
+            "minimum": 0
+          },
+          "message": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "record": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "Gratuity": {
+        "type": "object",
+        "required": [
+          "eligible",
+          "amount",
+          "service_days",
+          "counted_days",
+          "years",
+          "days_owed",
+          "capped",
+          "explain"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "counted_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "days_owed": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "explain": {
+            "$ref": "#/components/schemas/Explain"
+          },
+          "service_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "years": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "jobs_waiting"
+        ],
+        "properties": {
+          "jobs_waiting": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "\"ok\", or \"rebuilding\" while the demo writes its story again (then every other endpoint answers 503)."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "HolidayView": {
+        "type": "object",
+        "required": [
+          "day",
+          "name",
+          "hijri",
+          "confirmed"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "hijri": {
+            "type": "boolean",
+            "description": "Set by the Hijri calendar: the date is announced when the moon is sighted, and may move."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "ImportKind": {
+        "type": "string",
+        "enum": [
+          "time",
+          "items"
+        ]
+      },
+      "ImportView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "file_name",
+          "status",
+          "rows",
+          "problems",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RowProblem"
+            },
+            "description": "The first 500; a last one with row 0 says how many more there are."
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "description": "queued, applied, rejected (see `problems`) or failed (nothing was posted, send the file again)."
+          }
+        }
+      },
+      "InputRow": {
+        "type": "object",
+        "description": "A recent input of a person: a time entry, a pay item or a salary advance. The parts come as data, the app writes the\nsentence in the reader's language.",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "date",
+          "amount",
+          "note",
+          "recurring"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The hours of a time entry, the amount of an item, the whole advance."
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Items: bonus, commission, allowance, reimbursement, other_earning, advance, loan, overpayment, fine, damage,\ncourt_debt or other_deduction. Null for time and advances."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day worked, the first month of an item, the day an advance was granted."
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Period",
+                "description": "Advances: the first month of recovery. Null for time and items."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instalment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Advances: what is recovered each month. Null for time and items."
+          },
+          "kind": {
+            "type": "string",
+            "description": "time, item or advance."
+          },
+          "label": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "note": {
+            "type": "string",
+            "description": "What a person typed with a time entry or an advance; \"\" when nothing (and for items, whose label says it)."
+          },
+          "recurring": {
+            "type": "boolean",
+            "description": "Items: paid or taken every month from the first one on. False for time and advances."
+          },
+          "until": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Period",
+                "description": "Items: the last month of an item that ends. Null when it does not end, and for time and advances."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Issue": {
+        "type": "object",
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            }
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          }
+        }
+      },
+      "JobStarted": {
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "JobView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "attempts"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "result": {},
+          "status": {
+            "type": "string",
+            "description": "queued, running, done or failed."
+          }
+        }
+      },
+      "Journal": {
+        "type": "object",
+        "required": [
+          "period",
+          "date",
+          "lines",
+          "debits",
+          "credits"
+        ],
+        "properties": {
+          "credits": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "debits": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            }
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          }
+        }
+      },
+      "JournalLine": {
+        "type": "object",
+        "required": [
+          "account",
+          "account_name",
+          "cost_centre",
+          "debit",
+          "credit",
+          "memo"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "account_name": {
+            "$ref": "#/components/schemas/Text",
+            "description": "The account's name in both languages (\"Salaries payable\", \"رواتب مستحقة الدفع\"). The CSV file has the English one."
+          },
+          "cost_centre": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "debit": {
+            "type": "string"
+          },
+          "memo": {
+            "$ref": "#/components/schemas/Text",
+            "description": "\"Payroll November 2026\", \"رواتب نوفمبر 2026\". The CSV file has the English one."
+          }
+        }
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "payslip",
+          "salary_certificate",
+          "salary_transfer_letter"
+        ]
+      },
+      "Lang": {
+        "type": "string",
+        "enum": [
+          "en",
+          "ar"
+        ]
+      },
+      "LeaveKind": {
+        "type": "string",
+        "enum": [
+          "annual",
+          "sick",
+          "maternity",
+          "parental",
+          "bereavement",
+          "study",
+          "unpaid"
+        ]
+      },
+      "LeaveRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "employee_no",
+          "name",
+          "department",
+          "kind",
+          "start_date",
+          "end_date",
+          "days",
+          "status",
+          "reason",
+          "decision_note",
+          "can_decide",
+          "can_approve",
+          "created_at"
+        ],
+        "properties": {
+          "can_approve": {
+            "type": "boolean",
+            "description": "Whether it can still be approved: false when the employee is not employed on every one of its days (the last\nday of employment came before its end), so the only decision left is to reject it."
+          },
+          "can_decide": {
+            "type": "boolean",
+            "description": "Whether the caller may approve or reject it."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LeaveKind"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "required": [
+          "code",
+          "section",
+          "label",
+          "amount",
+          "wps",
+          "explain"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Positive for earnings and deductions alike; a reduction of earnings (unpaid days) is negative."
+          },
+          "carried": {
+            "type": "string",
+            "description": "For a deduction held back by a cap: what is left for next month."
+          },
+          "code": {
+            "type": "string"
+          },
+          "explain": {
+            "$ref": "#/components/schemas/Explain"
+          },
+          "label": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "section": {
+            "$ref": "#/components/schemas/Section"
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The item or advance this line comes from."
+          },
+          "wps": {
+            "$ref": "#/components/schemas/WpsPart"
+          }
+        }
+      },
+      "LockBody": {
+        "type": "object",
+        "properties": {
+          "unpaid_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only when the bank rejected salaries that were not paid again: how they were paid (10 to 300 characters).",
+            "maxLength": 300,
+            "minLength": 10
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "roles"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "employee": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MeEmployee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          }
+        }
+      },
+      "MeEmployee": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_no",
+          "name",
+          "job_title",
+          "department",
+          "branch",
+          "join_date",
+          "team_size"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "join_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "manager": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "team_size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "People who report to this employee: they approve their leave."
+          }
+        }
+      },
+      "MonthCompliance": {
+        "type": "object",
+        "required": [
+          "period",
+          "run_id",
+          "rule_set",
+          "due_date",
+          "total",
+          "on_time",
+          "late",
+          "unpaid",
+          "share_on_time",
+          "min_share",
+          "compliant"
+        ],
+        "properties": {
+          "compliant": {
+            "type": "boolean"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Salaries of the month are due by this day."
+          },
+          "late": {
+            "type": "string"
+          },
+          "min_share": {
+            "type": "string"
+          },
+          "on_time": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "rule_set": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "share_on_time": {
+            "type": "string",
+            "description": "Share of the month's salaries paid by the due date, 0 to 1."
+          },
+          "total": {
+            "type": "string"
+          },
+          "unpaid": {
+            "type": "string"
+          },
+          "value_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "MyPayslip": {
+        "type": "object",
+        "required": [
+          "id",
+          "period",
+          "status",
+          "basic",
+          "housing",
+          "transport",
+          "overtime",
+          "other",
+          "gross",
+          "deductions",
+          "net"
+        ],
+        "properties": {
+          "basic": {
+            "type": "string",
+            "description": "Basic salary earned. `basic + housing + transport + overtime + other` is gross pay."
+          },
+          "deductions": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "housing": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "net": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string",
+            "description": "Everything else earned: other allowances, items, corrections, final settlement, less days without pay; can be\nbelow zero."
+          },
+          "overtime": {
+            "type": "string",
+            "description": "Extra hours, night hours, work on rest days and public holidays."
+          },
+          "paid_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "transport": {
+            "type": "string"
+          }
+        }
+      },
+      "NewAdvance": {
+        "type": "object",
+        "required": [
+          "principal",
+          "instalment",
+          "first_period",
+          "granted_on"
+        ],
+        "properties": {
+          "first_period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "granted_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "instalment": {
+            "type": "string",
+            "example": "4500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "principal": {
+            "type": "string",
+            "example": "4500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          }
+        }
+      },
+      "NewBank": {
+        "type": "object",
+        "required": [
+          "bank_name",
+          "iban",
+          "routing_code"
+        ],
+        "properties": {
+          "bank_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "iban": {
+            "type": "string",
+            "description": "A UAE IBAN: AE and 21 digits, spaces allowed, check digits must match.",
+            "example": "AE070331234567890123456",
+            "maxLength": 34
+          },
+          "routing_code": {
+            "type": "string",
+            "example": "809510104",
+            "pattern": "^[0-9]{9}$"
+          }
+        }
+      },
+      "NewContract": {
+        "type": "object",
+        "required": [
+          "effective_from",
+          "basic"
+        ],
+        "properties": {
+          "air_ticket_annual": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "3200.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "basic": {
+            "type": "string",
+            "example": "4500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "effective_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "housing": {
+            "type": "string",
+            "example": "1500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "other": {
+            "type": "string",
+            "example": "1500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "rest_days": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "One to three days, 0 (Monday) to 6 (Sunday). Sunday when left out.",
+            "maxItems": 3,
+            "minItems": 1
+          },
+          "transport": {
+            "type": "string",
+            "example": "1500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          }
+        }
+      },
+      "NewEmployee": {
+        "type": "object",
+        "required": [
+          "name",
+          "name_ar",
+          "email",
+          "phone",
+          "nationality",
+          "gender",
+          "birth_date",
+          "branch_id",
+          "department_id",
+          "job_title",
+          "job_title_ar",
+          "person_id",
+          "labour_card_no",
+          "emirates_id",
+          "join_date",
+          "contract",
+          "bank"
+        ],
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/NewBank"
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date",
+            "description": "At least 15 years before the day of joining."
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/NewContract"
+          },
+          "department_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "emirates_id": {
+            "type": "string",
+            "description": "784-YYYY-NNNNNNN-C with a matching check digit.",
+            "example": "784-1994-7654321-6"
+          },
+          "gender": {
+            "type": "string",
+            "description": "\"female\" or \"male\".",
+            "example": "female"
+          },
+          "job_title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "job_title_ar": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "join_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "labour_card_no": {
+            "type": "string",
+            "example": "998877665",
+            "pattern": "^[0-9]{5,12}$"
+          },
+          "manager_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "name_ar": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "nationality": {
+            "type": "string",
+            "description": "Two-letter country code.",
+            "example": "IN",
+            "maxLength": 2,
+            "minLength": 2
+          },
+          "pension_scheme": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For UAE nationals: a code of `pension_schemes` in `/api/organisation`."
+          },
+          "person_id": {
+            "type": "string",
+            "description": "The MOHRE person id, 14 digits.",
+            "pattern": "^[0-9]{14}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "A UAE mobile number, +9715 and 8 digits; spaces are allowed and dropped.",
+            "example": "+971 50 555 0199",
+            "maxLength": 20
+          }
+        }
+      },
+      "NewExit": {
+        "type": "object",
+        "required": [
+          "last_day",
+          "reason"
+        ],
+        "properties": {
+          "last_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3
+          }
+        }
+      },
+      "NewImport": {
+        "type": "object",
+        "required": [
+          "kind",
+          "file_name",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The CSV file as text, at most 2,000,000 bytes and 5,000 rows.",
+            "maxLength": 2000000
+          },
+          "file_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ImportKind"
+          }
+        }
+      },
+      "NewItem": {
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "amount",
+          "start_period"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "example": "4500.00",
+            "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "end_period": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Period"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 2
+          },
+          "label_ar": {
+            "type": "string",
+            "description": "The English label when left out.",
+            "maxLength": 80
+          },
+          "recurring": {
+            "type": "boolean"
+          },
+          "start_period": {
+            "$ref": "#/components/schemas/Period"
+          }
+        }
+      },
+      "NewRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "start_date",
+          "end_date"
+        ],
+        "properties": {
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "description": "At most 180 days after `start_date`."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LeaveKind"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "NewRun": {
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          }
+        }
+      },
+      "NewTime": {
+        "type": "object",
+        "required": [
+          "date",
+          "kind",
+          "hours"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "hours": {
+            "type": "string",
+            "example": "1.50",
+            "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2})?$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimeKind"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "3 to 300 characters (closing a correction: 10 to 300).",
+            "maxLength": 300,
+            "minLength": 3
+          }
+        }
+      },
+      "Organisation": {
+        "type": "object",
+        "required": [
+          "company",
+          "branches",
+          "departments",
+          "managers",
+          "pension_schemes"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            }
+          },
+          "company": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "departments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            }
+          },
+          "managers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            }
+          },
+          "pension_schemes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            }
+          }
+        }
+      },
+      "Outcome": {
+        "type": "object",
+        "required": [
+          "changed",
+          "headcount",
+          "recalculated",
+          "net",
+          "errors",
+          "warnings"
+        ],
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "description": "False when nothing that the payslips depend on changed since the last calculation."
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "headcount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "net": {
+            "type": "string"
+          },
+          "recalculated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Paid": {
+        "type": "object",
+        "required": [
+          "paid_on"
+        ],
+        "properties": {
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "Payslip": {
+        "type": "object",
+        "required": [
+          "period",
+          "rule_set",
+          "from",
+          "to",
+          "lines",
+          "gross",
+          "deductions",
+          "net",
+          "employer_cost",
+          "fixed",
+          "variable",
+          "evp",
+          "days",
+          "issues",
+          "net_explain"
+        ],
+        "properties": {
+          "days": {
+            "$ref": "#/components/schemas/Days"
+          },
+          "deductions": {
+            "type": "string"
+          },
+          "employer_cost": {
+            "type": "string",
+            "description": "What the company pays on top of gross pay: its pension share for UAE nationals and the air ticket accrual (the\ngovernment's share of a pension is not counted)."
+          },
+          "evp": {
+            "$ref": "#/components/schemas/Evp"
+          },
+          "fixed": {
+            "type": "string",
+            "description": "The WPS split of net pay: fixed + variable = net."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            }
+          },
+          "net": {
+            "type": "string"
+          },
+          "net_explain": {
+            "$ref": "#/components/schemas/Explain"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "rule_set": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "variable": {
+            "type": "string"
+          }
+        }
+      },
+      "PayslipEmployee": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_no",
+          "name",
+          "job_title",
+          "department",
+          "branch"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "PayslipLink": {
+        "type": "object",
+        "required": [
+          "id",
+          "period",
+          "status",
+          "net"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "net": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "PayslipRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "employee_no",
+          "name",
+          "department",
+          "branch",
+          "basic",
+          "allowances",
+          "overtime",
+          "other",
+          "gross",
+          "deductions",
+          "net",
+          "issues"
+        ],
+        "properties": {
+          "allowances": {
+            "type": "string",
+            "description": "Housing, transport and other fixed allowances."
+          },
+          "basic": {
+            "type": "string",
+            "description": "Basic salary earned. `basic + allowances + overtime + other` is gross pay."
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "deductions": {
+            "type": "string"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "net": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string",
+            "description": "Everything else earned: items, corrections, final settlement, less days without pay; can be below zero."
+          },
+          "overtime": {
+            "type": "string",
+            "description": "Extra hours, night hours, work on rest days and public holidays."
+          },
+          "previous_net": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Net pay of the month before, for the review of changes."
+          }
+        }
+      },
+      "PayslipView": {
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "status",
+          "employee",
+          "payslip"
+        ],
+        "properties": {
+          "employee": {
+            "$ref": "#/components/schemas/PayslipEmployee"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payslip": {
+            "$ref": "#/components/schemas/Payslip",
+            "description": "The engine's whole result: every line with the tree of how it was worked out."
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "Period": {
+        "type": "string",
+        "description": "A calendar month, YYYY-MM",
+        "examples": [
+          "2026-12"
+        ],
+        "pattern": "^\\d{4}-\\d{2}$"
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "job_title",
+          "date"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_title": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "RFC 9457 problem details. `code` is stable and is what the web app translates.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {},
+            "description": "Row-level or field-level problems, for imports and WPS files."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ProvisionRow": {
+        "type": "object",
+        "required": [
+          "employee_id",
+          "employee_no",
+          "name",
+          "department",
+          "years",
+          "gratuity",
+          "leave_days",
+          "leave_value"
+        ],
+        "properties": {
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "gratuity": {
+            "type": "string",
+            "description": "The gratuity if the employment ended on `as_of`."
+          },
+          "leave_days": {
+            "type": "string",
+            "description": "Annual leave earned and not taken by `as_of`, as the final settlement would count it: leave that starts later is\nnot taken off yet (the leave balance of a person, `Balance`, takes approved leave off as soon as it is approved)."
+          },
+          "leave_value": {
+            "type": "string",
+            "description": "`leave_days` at the daily basic wage."
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "years": {
+            "type": "string"
+          }
+        }
+      },
+      "Provisions": {
+        "type": "object",
+        "required": [
+          "period",
+          "as_of",
+          "rule_set",
+          "rows",
+          "gratuity",
+          "leave",
+          "gratuity_before",
+          "leave_before"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "gratuity": {
+            "type": "string"
+          },
+          "gratuity_before": {
+            "type": "string",
+            "description": "Last month's totals. The difference, plus what was paid out in the month, is the provision that finance books;\nthe journal of the run does not contain it, because a later correction can change these figures."
+          },
+          "leave": {
+            "type": "string"
+          },
+          "leave_before": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisionRow"
+            }
+          },
+          "rule_set": {
+            "type": "string"
+          }
+        }
+      },
+      "Queued": {
+        "type": "object",
+        "required": [
+          "import_id",
+          "job_id"
+        ],
+        "properties": {
+          "import_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Reason": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3
+          }
+        }
+      },
+      "Register": {
+        "type": "object",
+        "required": [
+          "period",
+          "status",
+          "rows",
+          "totals"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterRow"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/RegisterRow"
+          }
+        }
+      },
+      "RegisterRow": {
+        "type": "object",
+        "required": [
+          "payslip_id",
+          "employee_id",
+          "employee_no",
+          "name",
+          "department",
+          "branch",
+          "days_paid",
+          "basic",
+          "allowances",
+          "overtime",
+          "other",
+          "gross",
+          "deductions",
+          "net",
+          "employer_cost"
+        ],
+        "properties": {
+          "allowances": {
+            "type": "string"
+          },
+          "basic": {
+            "type": "string"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "days_paid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deductions": {
+            "type": "string"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "employee_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": "string"
+          },
+          "employer_cost": {
+            "type": "string",
+            "description": "What the company pays on top of gross pay: its pension share for UAE nationals and the air ticket accrual. The\ncost of the month is `gross + employer_cost`."
+          },
+          "gross": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "net": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string",
+            "description": "Everything else earned: items, corrections, final settlement, less days without pay."
+          },
+          "overtime": {
+            "type": "string"
+          },
+          "payslip_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "hr",
+          "finance",
+          "employee",
+          "auditor"
+        ]
+      },
+      "RowProblem": {
+        "type": "object",
+        "required": [
+          "row",
+          "column",
+          "value",
+          "message"
+        ],
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "row": {
+            "type": "integer",
+            "description": "The line of the file (1 is the header, blank lines count); 0 is the whole file.",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "RuleRef": {
+        "type": "object",
+        "description": "A rule as an explanation shows it: which one, its value, and where it comes from.",
+        "required": [
+          "path",
+          "set",
+          "label",
+          "value",
+          "value_text",
+          "source"
+        ],
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "path": {
+            "type": "string",
+            "description": "\"overtime.normal_premium\""
+          },
+          "set": {
+            "type": "string",
+            "description": "Id of the rule set, \"UAE-2026.06\"."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "value": {
+            "type": "string",
+            "description": "The value as written in the rule set: \"0.25\", \"30\", \"true\", \"thirty\"."
+          },
+          "value_text": {
+            "$ref": "#/components/schemas/Text",
+            "description": "The value as people read it: \"25%\", \"30 days\", \"AED 3,000\", \"Yes\", \"Basic ÷ 30\". Empty in an explanation saved\nbefore it was added."
+          }
+        }
+      },
+      "RuleSetView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "effective_from",
+          "in_force",
+          "rules",
+          "sources"
+        ],
+        "properties": {
+          "effective_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "in_force": {
+            "type": "boolean"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleRef"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceRow"
+            }
+          }
+        }
+      },
+      "RunDetail": {
+        "type": "object",
+        "required": [
+          "run",
+          "steps",
+          "returned_note",
+          "issues",
+          "files",
+          "unpaid",
+          "unpaid_note",
+          "can",
+          "prepared_by_me"
+        ],
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/Abilities",
+            "description": "What the caller may do now. The server checks again on each step."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WpsFile"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunIssue"
+            }
+          },
+          "prepared_by_me": {
+            "type": "boolean",
+            "description": "The caller calculated or submitted the run, or changed what it depends on: they cannot approve it."
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "returned_note": {
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunSummary"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "unpaid": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Salaries the bank rejected that were not paid again."
+          },
+          "unpaid_note": {
+            "type": "string",
+            "description": "Why the run was locked with unpaid salaries."
+          }
+        }
+      },
+      "RunIssue": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "code",
+          "message",
+          "reasons"
+        ],
+        "properties": {
+          "acknowledged": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Acknowledgement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "employee_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            }
+          },
+          "severity": {
+            "type": "string",
+            "description": "error or warning. Errors block the run; warnings need a reason."
+          }
+        }
+      },
+      "RunSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "period",
+          "status",
+          "headcount",
+          "basic",
+          "allowances",
+          "overtime",
+          "other",
+          "gross",
+          "deductions",
+          "net",
+          "employer_cost",
+          "errors",
+          "warnings",
+          "unacknowledged",
+          "stale",
+          "calculations",
+          "wps_due"
+        ],
+        "properties": {
+          "allowances": {
+            "type": "string",
+            "description": "Housing, transport and other fixed allowances."
+          },
+          "basic": {
+            "type": "string",
+            "description": "Basic salary earned. `basic + allowances + overtime + other` is gross pay."
+          },
+          "calculations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deductions": {
+            "type": "string"
+          },
+          "employer_cost": {
+            "type": "string",
+            "description": "What the company pays on top of gross pay: its pension share for UAE nationals and the air ticket accrual. The\ncost of the month is `gross + employer_cost`."
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "headcount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "net": {
+            "type": "string"
+          },
+          "other": {
+            "type": "string",
+            "description": "Everything else earned: items, corrections, final settlement, less days without pay; can be below zero."
+          },
+          "overtime": {
+            "type": "string",
+            "description": "Extra hours, night hours, work on rest days and public holidays."
+          },
+          "paid_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "rule_set": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "unacknowledged": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wps_due": {
+            "type": "string",
+            "format": "date",
+            "description": "The day by which the salaries of the month have to be paid under the WPS rules in force for it."
+          }
+        }
+      },
+      "Section": {
+        "type": "string",
+        "enum": [
+          "earning",
+          "deduction",
+          "employer"
+        ]
+      },
+      "SetHoliday": {
+        "type": "object",
+        "required": [
+          "holiday"
+        ],
+        "properties": {
+          "holiday": {
+            "$ref": "#/components/schemas/HolidayView"
+          },
+          "replaces": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day it was on before, when a Hijri date moves."
+          }
+        }
+      },
+      "Settlement": {
+        "type": "object",
+        "required": [
+          "pending_salary",
+          "gratuity",
+          "leave_encashment",
+          "deductions",
+          "total"
+        ],
+        "properties": {
+          "deductions": {
+            "type": "string"
+          },
+          "gratuity": {
+            "type": "string"
+          },
+          "leave_encashment": {
+            "type": "string"
+          },
+          "pending_salary": {
+            "type": "string",
+            "description": "Salary and other pay of the last month, up to the last day."
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "error",
+          "warning"
+        ]
+      },
+      "SignedIn": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_at",
+          "me"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "me": {
+            "$ref": "#/components/schemas/Me"
+          }
+        }
+      },
+      "Simulate": {
+        "type": "object",
+        "required": [
+          "value_date"
+        ],
+        "properties": {
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Person ids (14 digits) whose salary the bank should reject.",
+            "maxItems": 1000
+          },
+          "value_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "required": [
+          "en",
+          "ar",
+          "status"
+        ],
+        "properties": {
+          "ar": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Verification"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SourceRow": {
+        "type": "object",
+        "required": [
+          "key",
+          "source"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        }
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "calculated",
+          "in_review",
+          "approved",
+          "paid",
+          "locked"
+        ]
+      },
+      "Step": {
+        "type": "object",
+        "required": [
+          "step"
+        ],
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "type": "string",
+            "description": "created, calculated, submitted, approved, paid, locked"
+          }
+        }
+      },
+      "Text": {
+        "type": "object",
+        "required": [
+          "en",
+          "ar"
+        ],
+        "properties": {
+          "ar": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeKind": {
+        "type": "string",
+        "enum": [
+          "overtime",
+          "night_overtime",
+          "rest_day",
+          "public_holiday",
+          "unpaid_absence"
+        ]
+      },
+      "Trend": {
+        "type": "object",
+        "required": [
+          "period",
+          "headcount",
+          "gross",
+          "net",
+          "employer_cost"
+        ],
+        "properties": {
+          "employer_cost": {
+            "type": "string",
+            "description": "What the company pays on top of gross pay: its pension share for UAE nationals and the air ticket accrual. The\ncost of the month is `gross + employer_cost`."
+          },
+          "gross": {
+            "type": "string"
+          },
+          "headcount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "net": {
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          }
+        }
+      },
+      "Unit": {
+        "type": "string",
+        "enum": [
+          "aed",
+          "days",
+          "hours",
+          "rate",
+          "years",
+          "count",
+          "date"
+        ]
+      },
+      "Verification": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "likely",
+          "unverified",
+          "policy"
+        ]
+      },
+      "Verified": {
+        "type": "object",
+        "required": [
+          "checked",
+          "intact"
+        ],
+        "properties": {
+          "broken_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The first number that does not fit the chain, if any: a row that was changed, the row after one that was taken\nout, or the first of the newest rows that are missing."
+          },
+          "checked": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "head": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hash at the end of the chain. An auditor who notes it down can tell later that the log up to here is the\nsame, even if somebody who owns the database had written the whole chain again."
+          },
+          "intact": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WhatIf": {
+        "type": "object",
+        "required": [
+          "last_day"
+        ],
+        "properties": {
+          "employee_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Leave out for the caller's own."
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "WithdrawNote": {
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "Why the leave did not happen.",
+            "maxLength": 300,
+            "minLength": 3
+          }
+        }
+      },
+      "WpsFile": {
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "branch_id",
+          "branch",
+          "branch_ar",
+          "establishment_id",
+          "file_name",
+          "purpose",
+          "total",
+          "records",
+          "valid",
+          "problems",
+          "created_at",
+          "paid_count",
+          "rejected_count"
+        ],
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "branch_ar": {
+            "type": "string"
+          },
+          "branch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "establishment_id": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paid_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldIssue"
+            }
+          },
+          "purpose": {
+            "type": "string",
+            "description": "salary: the month's file of the establishment; repayment: salaries the bank rejected, sent again."
+          },
+          "records": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "value_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "WpsPart": {
+        "type": "string",
+        "description": "Where an amount goes in the WPS salary file: the fixed part, or a field of the variable pay record (EVP).",
+        "enum": [
+          "fixed",
+          "housing",
+          "conveyance",
+          "medical",
+          "passage",
+          "overtime",
+          "other",
+          "leave_encashment",
+          "none"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "session",
+      "description": "Signing in and out"
+    },
+    {
+      "name": "payroll",
+      "description": "Runs: draft → calculated → in review → approved → paid → locked"
+    },
+    {
+      "name": "wps",
+      "description": "Wage Protection System salary files"
+    },
+    {
+      "name": "people",
+      "description": "Employees, contracts and payroll inputs"
+    },
+    {
+      "name": "leave",
+      "description": "Leave and public holidays"
+    },
+    {
+      "name": "portal",
+      "description": "The employee's own payslips, leave and letters"
+    },
+    {
+      "name": "documents",
+      "description": "PDFs, made by the job queue"
+    },
+    {
+      "name": "reports",
+      "description": "Dashboard and reports"
+    },
+    {
+      "name": "audit",
+      "description": "The hash-chained audit log"
+    }
+  ]
+}

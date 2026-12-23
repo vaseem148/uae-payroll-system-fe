@@ -1,0 +1,8 @@
+# Build output and tools: everything here is made again by `npm ci` and `trunk build`.
+/target/
+/dist/
+/gen/
+/node_modules/
+/.env
+/.env.*
+!/.env.example
